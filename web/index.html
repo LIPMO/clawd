@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clawd</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Connexion -->
+<div id="login" class="overlay hidden">
+  <form id="login-form" class="card login-card">
+    <img src="favicon.svg" alt="" class="login-logo">
+    <h1>Clawd</h1>
+    <p class="muted">Entre le jeton d'accès affiché au démarrage de l'agent<br>(ou dans <code>config.json</code>).</p>
+    <input id="login-token" type="password" placeholder="Jeton d'accès" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Se connecter</button>
+    <p id="login-error" class="error"></p>
+  </form>
+</div>
+
+<div id="app" class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="favicon.svg" alt="">
+      <div>
+        <div class="brand-name">Clawd</div>
+        <div class="brand-host" id="brand-host">…</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <a data-view="dashboard" class="active"><span>◉</span>Tableau de bord</a>
+      <a data-view="files"><span>▤</span>Explorateur</a>
+      <a data-view="wander"><span>✦</span>Balade</a>
+      <a data-view="processes"><span>≡</span>Processus</a>
+      <a data-view="terminal"><span>❯</span>Terminal</a>
+      <a data-view="screen"><span>▣</span>Écran</a>
+      <a data-view="activity"><span>☰</span>Journal</a>
+    </nav>
+    <div class="sidebar-foot">
+      <span id="conn-dot" class="dot"></span><span id="conn-text">connexion…</span>
+      <button class="btn ghost small" id="logout" title="Se déconnecter">⎋</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ================= Tableau de bord ================= -->
+    <section id="view-dashboard" class="view active">
+      <header class="view-head">
+        <h2>Tableau de bord</h2>
+        <span class="muted" id="dash-time"></span>
+      </header>
+      <div class="grid cards4">
+        <div class="card stat"><div class="stat-label">Processeur</div><div class="stat-value" id="cpu-val">–</div>
+          <canvas class="spark" id="cpu-spark" width="300" height="50"></canvas></div>
+        <div class="card stat"><div class="stat-label">Mémoire</div><div class="stat-value" id="ram-val">–</div>
+          <div class="muted small" id="ram-detail"></div>
+          <canvas class="spark" id="ram-spark" width="300" height="50"></canvas></div>
+        <div class="card stat"><div class="stat-label">Allumé depuis</div><div class="stat-value" id="uptime-val">–</div>
+          <div class="muted small" id="battery-val"></div></div>
+        <div class="card stat"><div class="stat-label">Session</div><div class="stat-value small-value" id="user-val">–</div>
+          <div class="muted small" id="ip-val"></div></div>
+      </div>
+      <div class="grid cards2">
+        <div class="card">
+          <h3>Disques</h3>
+          <div id="disks"></div>
+        </div>
+        <div class="card">
+          <h3>Système</h3>
+          <dl class="kv" id="sysinfo"></dl>
+          <h3 class="mt">Actions rapides</h3>
+          <div class="actions">
+            <button class="btn" data-power="lock">🔒 Verrouiller</button>
+            <button class="btn" id="btn-message">💬 Message</button>
+            <button class="btn" data-power="sleep">☾ Veille</button>
+            <button class="btn warn" data-power="restart">↻ Redémarrer</button>
+            <button class="btn danger" data-power="shutdown">⏻ Éteindre</button>
+            <button class="btn ghost" data-power="cancel">Annuler l'extinction</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Explorateur ================= -->
+    <section id="view-files" class="view">
+      <header class="view-head">
+        <h2>Explorateur</h2>
+        <form id="search-form" class="inline">
+          <input id="search-q" placeholder="Rechercher ici…">
+          <button class="btn" type="submit">🔍</button>
+        </form>
+      </header>
+      <div class="files-layout">
+        <div class="card places">
+          <div class="places-title">Raccourcis</div>
+          <div id="places"></div>
+        </div>
+        <div class="card files-main">
+          <div class="toolbar">
+            <button class="btn small" id="fs-up" title="Dossier parent">↑</button>
+            <button class="btn small" id="fs-refresh" title="Actualiser">⟳</button>
+            <div id="crumbs" class="crumbs"></div>
+            <form id="path-form" class="inline grow">
+              <input id="path-input" placeholder="Chemin… (ex : C:\Users)">
+            </form>
+          </div>
+          <div class="toolbar">
+            <button class="btn small" id="fs-mkdir">＋ Dossier</button>
+            <label class="btn small">⇪ Envoyer des fichiers<input type="file" id="fs-upload" multiple hidden></label>
+            <label class="check"><input type="checkbox" id="fs-hidden"> fichiers cachés</label>
+            <span class="muted small grow right" id="fs-count"></span>
+          </div>
+          <div id="upload-progress" class="progress hidden"><div></div></div>
+          <div class="table-wrap">
+            <table class="table" id="fs-table">
+              <thead><tr><th>Nom</th><th class="num">Taille</th><th>Modifié</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Balade ================= -->
+    <section id="view-wander" class="view">
+      <header class="view-head">
+        <h2>Balade</h2>
+        <span class="muted">Clawd se promène dans les dossiers et raconte ce qu'il trouve.</span>
+      </header>
+      <div class="card">
+        <form id="wander-form" class="form-row">
+          <label>Point de départ<input id="w-root" placeholder="Dossier personnel"></label>
+          <label>Mode
+            <select id="w-mode">
+              <option value="balade">Balade aléatoire</option>
+              <option value="exploration">Exploration complète</option>
+            </select>
+          </label>
+          <label class="w-speed">Pause entre deux pas (s)<input id="w-speed" type="number" min="0" max="30" step="0.1" value="1.2"></label>
+          <label>Limite (pas / dossiers)<input id="w-max" type="number" min="1" value="150"></label>
+          <div class="form-buttons">
+            <button class="btn primary" type="submit" id="w-start">✦ Partir en balade</button>
+            <button class="btn danger" type="button" id="w-stop" disabled>■ Stop</button>
+          </div>
+        </form>
+      </div>
+      <div class="wander-now card" id="wander-now">
+        <div class="critter" id="critter">🦀</div>
+        <div class="grow">
+          <div class="muted small" id="w-state">Clawd attend sagement.</div>
+          <a class="w-current" id="w-current"></a>
+        </div>
+        <div class="w-counters">
+          <div><b id="w-dirs">0</b><span>dossiers</span></div>
+          <div><b id="w-files">0</b><span>fichiers</span></div>
+          <div><b id="w-bytes">0</b><span>volume</span></div>
+        </div>
+      </div>
+      <div class="grid cards2">
+        <div class="card">
+          <h3>Carnet de route</h3>
+          <div id="w-journal" class="journal"></div>
+        </div>
+        <div class="card">
+          <h3>Ce qu'il a trouvé</h3>
+          <div id="w-cats"></div>
+          <h3 class="mt">Les plus gros fichiers</h3>
+          <ol id="w-largest" class="plist"></ol>
+          <h3 class="mt">Modifiés récemment</h3>
+          <ol id="w-recent" class="plist"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Processus ================= -->
+    <section id="view-processes" class="view">
+      <header class="view-head">
+        <h2>Processus</h2>
+        <div class="inline">
+          <input id="proc-filter" placeholder="Filtrer…">
+          <label class="check"><input type="checkbox" id="proc-auto" checked> auto</label>
+          <button class="btn" id="proc-refresh">⟳</button>
+        </div>
+      </header>
+      <div class="card">
+        <div class="table-wrap tall">
+          <table class="table" id="proc-table">
+            <thead><tr>
+              <th data-sort="name">Nom</th><th data-sort="pid" class="num">PID</th>
+              <th data-sort="user">Utilisateur</th><th data-sort="cpu" class="num">CPU %</th>
+              <th data-sort="memory" class="num">Mémoire</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Terminal ================= -->
+    <section id="view-terminal" class="view">
+      <header class="view-head">
+        <h2>Terminal</h2>
+        <div class="inline">
+          <select id="term-shell"></select>
+          <label class="muted small">délai <input id="term-timeout" type="number" value="60" min="1" max="600" class="tiny"> s</label>
+          <button class="btn small" id="term-clear">Effacer</button>
+        </div>
+      </header>
+      <div class="card terminal">
+        <pre id="term-out"></pre>
+        <form id="term-form" class="term-input">
+          <span id="term-cwd" class="term-cwd"></span>
+          <input id="term-cmd" autocomplete="off" spellcheck="false" placeholder="commande…">
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= Écran ================= -->
+    <section id="view-screen" class="view">
+      <header class="view-head">
+        <h2>Écran</h2>
+        <div class="inline">
+          <button class="btn" id="scr-shot">📷 Capturer</button>
+          <label class="check"><input type="checkbox" id="scr-live"> en direct</label>
+          <label class="check"><input type="checkbox" id="scr-control"> contrôle souris</label>
+          <select id="scr-scale">
+            <option value="0.4">Qualité basse</option>
+            <option value="0.6" selected>Qualité moyenne</option>
+            <option value="1">Qualité max</option>
+          </select>
+        </div>
+      </header>
+      <div class="card">
+        <div class="toolbar">
+          <form id="scr-type-form" class="inline grow">
+            <input id="scr-text" class="grow" placeholder="Taper du texte sur le PC…">
+            <button class="btn small" type="submit">⌨ Envoyer</button>
+          </form>
+          <div class="keys">
+            <button class="btn small" data-keys="enter">Entrée</button>
+            <button class="btn small" data-keys="esc">Échap</button>
+            <button class="btn small" data-keys="tab">Tab</button>
+            <button class="btn small" data-keys="backspace">⌫</button>
+            <button class="btn small" data-keys="win">⊞ Win</button>
+            <button class="btn small" data-keys="alt+tab">Alt+Tab</button>
+            <button class="btn small" data-keys="ctrl+c">Ctrl+C</button>
+            <button class="btn small" data-keys="ctrl+v">Ctrl+V</button>
+            <button class="btn small" data-keys="win+d">Bureau</button>
+            <button class="btn small" data-scroll="3">⇡</button>
+            <button class="btn small" data-scroll="-3">⇣</button>
+          </div>
+        </div>
+        <div class="screen-wrap" id="screen-wrap">
+          <p class="muted" id="scr-hint">Clique sur « Capturer » pour voir l'écran du PC. Active « contrôle souris » pour cliquer
+            directement sur l'image (clic droit = clic droit, double-clic = double-clic).</p>
+          <img id="scr-img" alt="" class="hidden">
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Journal ================= -->
+    <section id="view-activity" class="view">
+      <header class="view-head">
+        <h2>Journal d'activité</h2>
+        <button class="btn" id="act-refresh">⟳</button>
+      </header>
+      <div class="card">
+        <table class="table" id="act-table">
+          <thead><tr><th>Heure</th><th>Adresse</th><th>Action</th><th>Détail</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Sécurité</h3>
+        <p class="muted small">Changer le jeton déconnecte toutes les interfaces ouvertes.</p>
+        <button class="btn warn" id="new-token">Générer un nouveau jeton</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Fenêtre d'aperçu -->
+<div id="modal" class="overlay hidden">
+  <div class="card modal">
+    <header class="modal-head">
+      <strong id="modal-title"></strong>
+      <div class="inline">
+        <span id="modal-actions"></span>
+        <button class="btn small ghost" id="modal-close">✕</button>
+      </div>
+    </header>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

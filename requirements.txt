@@ -1,0 +1,3 @@
+# Optionnels : Clawd fonctionne sans, mais c'est mieux avec.
+psutil>=5.9    # processus et CPU plus précis
+Pillow>=10.0   # captures d'écran plus rapides

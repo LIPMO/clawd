@@ -1,0 +1,8 @@
+config.json
+clawd.log
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.venv/
